@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerador de Avaliações com IA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .card {
+            background-color: white;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .input-group {
+            margin-bottom: 1rem;
+        }
+        .input-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: #374151;
+        }
+        .input-group input, .input-group textarea, .input-group select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #D1D5DB;
+            border-radius: 0.5rem;
+            transition: border-color 0.2s;
+        }
+        .input-group input:focus, .input-group textarea:focus, .input-group select:focus {
+            outline: none;
+            border-color: #4F46E5;
+            box-shadow: 0 0 0 1px #4F46E5;
+        }
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .btn-primary {
+            background-color: #4F46E5;
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #4338CA;
+        }
+        .btn-primary:disabled {
+            background-color: #a5b4fc;
+            cursor: not-allowed;
+        }
+        .question-card {
+            margin-top: 1.5rem;
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            border: 1px solid #e5e7eb;
+            background-color: #f9fafb;
+        }
+        .question-stem {
+            margin-bottom: 1rem;
+            white-space: pre-wrap;
+        }
+        .option {
+            margin-bottom: 0.5rem;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            border: 1px solid #e5e7eb;
+        }
+        .option.correct {
+            background-color: #dcfce7;
+            border-color: #22c55e;
+        }
+        .case-study-box {
+            background-color: #eff6ff;
+            border-left: 4px solid #3b82f6;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            border-radius: 0.25rem;
+            white-space: pre-wrap;
+        }
+        /* Modal */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 1000; visibility: hidden; opacity: 0;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        .modal-overlay.visible { visibility: visible; opacity: 1; }
+        .modal-content { background: white; padding: 2rem; border-radius: 0.75rem; text-align: center; }
+        .loader {
+            border: 4px solid #f3f3f3; border-top: 4px solid #4F46E5;
+            border-radius: 50%; width: 40px; height: 40px;
+            animation: spin 1s linear infinite; margin: 0 auto 1rem;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="p-4 sm:p-6 lg:p-8">
+    <div class="max-w-4xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-gray-800">Gerador de Avaliações com IA</h1>
+            <p class="text-gray-600 mt-2">Crie avaliações contextualizadas no estilo SARESP/ENEM em segundos.</p>
+        </header>
+
+        <main id="app">
+            <div class="card">
+                <h2 class="text-xl font-semibold mb-4 text-gray-700 border-b pb-2">Parâmetros da Avaliação</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6">
+                    <div class="input-group">
+                        <label for="componente">Componente Curricular</label>
+                        <input id="componente" type="text" placeholder="Ex: Química, História, Biologia">
+                    </div>
+                    <div class="input-group">
+                        <label for="turma">Ano/Série</label>
+                        <input id="turma" type="text" placeholder="Ex: 9º ano, 2ª série">
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label for="conteudo">Conteúdo/Tema da Avaliação</label>
+                    <textarea id="conteudo" rows="3" placeholder="Seja específico. Ex: Estequiometria, Revolução Francesa, Ciclo de Krebs"></textarea>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6">
+                    <div class="input-group">
+                        <label for="tipoQuestao">Tipo de Questão</label>
+                        <select id="tipoQuestao">
+                            <option value="multiple_choice">Múltipla Escolha</option>
+                            <option value="essay">Dissertativa</option>
+                            <option value="case_study">Estudo de Caso</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label for="numQuestoes">Número de Questões</label>
+                        <input id="numQuestoes" type="number" value="3" min="1" max="10">
+                    </div>
+                </div>
+                <div class="mt-4 text-right">
+                    <button id="generateBtn" class="btn btn-primary text-lg">
+                        <i class="fas fa-magic-sparkles"></i>
+                        Gerar Avaliação
+                    </button>
+                </div>
+            </div>
+
+            <div id="output-container">
+                <!-- As questões geradas aparecerão aqui -->
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal de Carregamento -->
+    <div id="loading-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="loader"></div>
+            <p class="text-gray-700 font-medium">Criando sua avaliação... Isso pode levar um momento.</p>
+        </div>
+    </div>
+
+    <script>
+        const generateBtn = document.getElementById('generateBtn');
+        const outputContainer = document.getElementById('output-container');
+        const loadingModal = document.getElementById('loading-modal');
+
+        const API_KEY = ""; // A chave da API será injetada pelo ambiente
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${API_KEY}`;
+
+        function showLoading(show) {
+            loadingModal.classList.toggle('visible', show);
+        }
+
+        async function callGeminiAPI(prompt) {
+            showLoading(true);
+            generateBtn.disabled = true;
+            try {
+                const payload = {
+                    contents: [{ parts: [{ text: prompt }] }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                    }
+                };
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                const data = await response.json();
+
+                if (data.candidates && data.candidates.length > 0) {
+                    // O Gemini retorna o JSON como uma string de texto, então precisamos fazer o parse.
+                    return JSON.parse(data.candidates[0].content.parts[0].text);
+                } else {
+                    throw new Error("Resposta da API inválida ou sem conteúdo.");
+                }
+            } catch (error) {
+                console.error("Erro ao chamar a API Gemini:", error);
+                alert("Houve um erro ao gerar a avaliação. Verifique o console para mais detalhes e tente novamente.");
+                return null;
+            } finally {
+                showLoading(false);
+                generateBtn.disabled = false;
+            }
+        }
+        
+        function buildPrompt() {
+            const componente = document.getElementById('componente').value;
+            const turma = document.getElementById('turma').value;
+            const conteudo = document.getElementById('conteudo').value;
+            const tipoQuestao = document.getElementById('tipoQuestao').value;
+            const numQuestoes = document.getElementById('numQuestoes').value;
+
+            if (!componente || !turma || !conteudo) {
+                alert("Por favor, preencha os campos de Componente, Ano/Série e Conteúdo.");
+                return null;
+            }
+
+            let schema;
+            let instruction;
+
+            switch (tipoQuestao) {
+                case 'multiple_choice':
+                    instruction = `Crie ${numQuestoes} questões de múltipla escolha (com 5 alternativas: A, B, C, D, E). As questões devem ser no estilo SARESP/ENEM, com um texto de apoio ou cenário contextualizado. Apenas uma alternativa deve ser a correta.`;
+                    schema = `{
+                        "type": "object",
+                        "properties": {
+                            "questions": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "stem": { "type": "string", "description": "O enunciado da questão, incluindo o texto de apoio." },
+                                        "options": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "letter": { "type": "string" },
+                                                    "text": { "type": "string" }
+                                                }, "required": ["letter", "text"]
+                                            }
+                                        },
+                                        "correct_answer": { "type": "string", "description": "A letra da alternativa correta." }
+                                    }, "required": ["stem", "options", "correct_answer"]
+                                }
+                            }
+                        }, "required": ["questions"]
+                    }`;
+                    break;
+                case 'essay':
+                    instruction = `Crie ${numQuestoes} questões dissertativas. As questões devem ser no estilo SARESP/ENEM, exigindo análise e argumentação a partir de um cenário ou texto de apoio.`;
+                     schema = `{
+                        "type": "object",
+                        "properties": {
+                            "questions": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "stem": { "type": "string", "description": "O enunciado completo da questão." }
+                                    }, "required": ["stem"]
+                                }
+                            }
+                        }, "required": ["questions"]
+                    }`;
+                    break;
+                case 'case_study':
+                    instruction = `Crie ${numQuestoes} estudos de caso. Cada um deve apresentar um cenário detalhado e uma ou mais perguntas que exijam análise e solução baseadas no caso.`;
+                    schema = `{
+                        "type": "object",
+                        "properties": {
+                            "questions": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "case_text": { "type": "string", "description": "O texto detalhado do estudo de caso." },
+                                        "sub_questions": {
+                                            "type": "array",
+                                            "items": { 
+                                                "type": "object",
+                                                "properties": {
+                                                    "stem": { "type": "string" }
+                                                }, "required": ["stem"]
+                                            }
+                                        }
+                                    }, "required": ["case_text", "sub_questions"]
+                                }
+                            }
+                        }, "required": ["questions"]
+                    }`;
+                    break;
+            }
+
+            return `Você é um especialista em elaboração de avaliações educacionais para o sistema brasileiro.
+            **Tarefa:** Gerar uma avaliação.
+            **Componente Curricular:** ${componente}
+            **Ano/Série:** ${turma}
+            **Conteúdo:** ${conteudo}
+            **Instruções:** ${instruction}
+            
+            Responda estritamente no formato JSON, seguindo o schema abaixo. Não inclua markdown ou qualquer texto fora do JSON.
+            **Schema JSON:**
+            ${schema}`;
+        }
+
+        function renderAssessment(data, type) {
+            outputContainer.innerHTML = '';
+            if (!data || !data.questions || data.questions.length === 0) {
+                outputContainer.innerHTML = `<p class="text-center text-red-500">A IA não conseguiu gerar as questões. Tente refinar o conteúdo e tente novamente.</p>`;
+                return;
+            }
+
+            data.questions.forEach((q, index) => {
+                const questionEl = document.createElement('div');
+                questionEl.className = 'question-card';
+                let content = ``;
+
+                switch (type) {
+                    case 'multiple_choice':
+                        const optionsHtml = q.options.map(opt => `<div class="option" data-letter="${opt.letter}">${opt.letter}) ${opt.text}</div>`).join('');
+                        content = `
+                            <p class="font-semibold mb-2">Questão ${index + 1}</p>
+                            <p class="question-stem">${q.stem}</p>
+                            <div class="options-container">${optionsHtml}</div>
+                            <div class="text-right mt-4">
+                                <button class="btn btn-secondary btn-sm" onclick="showAnswer(this, '${q.correct_answer}')">Mostrar Gabarito</button>
+                            </div>
+                        `;
+                        break;
+                    case 'essay':
+                        content = `
+                            <p class="font-semibold mb-2">Questão ${index + 1}</p>
+                            <p class="question-stem">${q.stem}</p>
+                        `;
+                        break;
+                    case 'case_study':
+                        const subQuestionsHtml = q.sub_questions.map((sq, i) => `<p class="question-stem">${String.fromCharCode(97 + i)}) ${sq.stem}</p>`).join('');
+                        content = `
+                            <p class="font-semibold mb-2">Estudo de Caso ${index + 1}</p>
+                            <div class="case-study-box">${q.case_text}</div>
+                            <p class="font-medium mb-2">Com base no caso acima, responda:</p>
+                            ${subQuestionsHtml}
+                        `;
+                        break;
+                }
+                questionEl.innerHTML = content;
+                outputContainer.appendChild(questionEl);
+            });
+        }
+        
+        window.showAnswer = function(button, correctAnswer) {
+            const questionCard = button.closest('.question-card');
+            const options = questionCard.querySelectorAll('.option');
+            options.forEach(opt => {
+                if(opt.dataset.letter === correctAnswer) {
+                    opt.classList.add('correct');
+                }
+            });
+            button.textContent = `Gabarito: ${correctAnswer}`;
+            button.disabled = true;
+        }
+
+        generateBtn.addEventListener('click', async () => {
+            const prompt = buildPrompt();
+            if (prompt) {
+                const tipoQuestao = document.getElementById('tipoQuestao').value;
+                const result = await callGeminiAPI(prompt);
+                if (result) {
+                    renderAssessment(result, tipoQuestao);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
